@@ -1,0 +1,108 @@
+-- Serviços
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+-- Estado
+local aimlockEnabled = false
+local currentTarget = nil
+local connection = nil
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "AimlockGui"
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local label = Instance.new("TextLabel")
+label.Size = UDim2.new(0, 180, 0, 40)
+label.Position = UDim2.new(0, 20, 0, 200)
+label.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+label.TextColor3 = Color3.fromRGB(255, 255, 255)
+label.Text = "Aimlock: OFF"
+label.Font = Enum.Font.SourceSansBold
+label.TextSize = 20
+label.Parent = gui
+
+-- Função para pegar inimigo mais próximo
+local function getClosestEnemy()
+	local closest = nil
+	local shortestDistance = math.huge
+
+	if not player.Character or not player.Character:FindFirstChild("HumanoidRootPart") then
+		return nil
+	end
+
+	for _, plr in pairs(Players:GetPlayers()) do
+		if plr ~= player and plr.Character then
+			local humanoid = plr.Character:FindFirstChild("Humanoid")
+			local root = plr.Character:FindFirstChild("HumanoidRootPart")
+
+			if humanoid and root and humanoid.Health > 0 then
+				local distance = (root.Position - player.Character.HumanoidRootPart.Position).Magnitude
+				if distance < shortestDistance then
+					shortestDistance = distance
+					closest = plr
+				end
+			end
+		end
+	end
+
+	return closest
+end
+
+-- Atualização do Aimlock
+local function startAimlock()
+	connection = RunService.RenderStepped:Connect(function()
+		if not aimlockEnabled then return end
+
+		local newTarget = getClosestEnemy()
+
+		if newTarget ~= currentTarget then
+			currentTarget = newTarget
+		end
+
+		if currentTarget and currentTarget.Character then
+			local root = currentTarget.Character:FindFirstChild("HumanoidRootPart")
+			local humanoid = currentTarget.Character:FindFirstChild("Humanoid")
+
+			if root and humanoid and humanoid.Health > 0 then
+				camera.CFrame = CFrame.new(
+					camera.CFrame.Position,
+					root.Position
+				)
+			else
+				currentTarget = nil
+			end
+		end
+	end)
+end
+
+local function stopAimlock()
+	if connection then
+		connection:Disconnect()
+		connection = nil
+	end
+	currentTarget = nil
+end
+
+-- Tecla J
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then return end
+
+	if input.KeyCode == Enum.KeyCode.J then
+		aimlockEnabled = not aimlockEnabled
+
+		if aimlockEnabled then
+			label.Text = "Aimlock: ON"
+			label.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+			startAimlock()
+		else
+			label.Text = "Aimlock: OFF"
+			label.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+			stopAimlock()
+		end
+	end
+end)
